@@ -1852,12 +1852,23 @@
 
       peer.on('open', (id) => {
         const card = document.createElement('div');
-        card.style.cssText = 'margin-top:14px;padding:10px;border:1px solid rgba(212,168,67,.48);background:rgba(10,15,13,.74);display:flex;align-items:center;gap:12px;text-align:left';
-        const qr = document.createElement('img'); qr.width = 90; qr.height = 90; qr.alt = 'QR code for mobile remote';
+        card.style.cssText = 'margin-top:14px;padding:14px;border:1px solid rgba(212,168,67,.48);background:rgba(10,15,13,.74);display:flex;align-items:center;gap:16px;text-align:left;flex-wrap:wrap';
+        const qr = document.createElement('img'); qr.width = 180; qr.height = 180; qr.alt = 'QR code for mobile remote';
         const remoteUrl = new URL('remote.html', window.location.href);
         remoteUrl.searchParams.set('room', id);
         qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(remoteUrl.href);
-        const copy = document.createElement('div'); copy.innerHTML = '<b style="color:#e8be5a">MOBILE REMOTE</b><br><span style="font-size:12px">Scan to view the game screen and use touch controls from any device.</span>';
+        const copy = document.createElement('div');
+        copy.style.maxWidth = '360px';
+        copy.innerHTML = '<b style="color:#e8be5a;font-size:18px">MOBILE REMOTE</b><br><span style="font-size:13px">Scan this QR with your phone to view the game and use touch controls.</span>';
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.textContent = 'COPY REMOTE LINK';
+        link.style.cssText = 'display:block;margin-top:10px;padding:8px 12px;border:1px solid #d4a843;background:#171e1b;color:#e8be5a;font-family:inherit;font-weight:700;cursor:pointer';
+        link.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(remoteUrl.href);
+          link.textContent = 'LINK COPIED';
+        });
+        copy.append(link);
         card.append(qr, copy); title.append(card);
       });
 
