@@ -1,0 +1,6 @@
+Operation Zero
+Copyright © 2026 Akhil. All rights reserved.
+
+This notice applies to the original Operation Zero game code and assets in
+this project. Third-party components remain subject to their respective
+licenses; see LICENSES.txt and assets/fonts/OFL.txt.
