@@ -7,6 +7,7 @@
   <title>OPERATION ZERO — Tactical Strike Protocol</title>
   <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
   <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <style>
     @font-face {
       font-family: 'ChakraPetch';
@@ -1840,16 +1841,55 @@
       const canvas = document.getElementById('game-canvas');
       const title = document.querySelector('#menu-title .tactical-panel');
       if (!canvas || !title) return;
-      fetch('/api/new', { method: 'POST' }).then((response) => response.json()).then(({ id, remoteUrl }) => {
+      if (!window.Peer) {
+        console.error('Mobile remote signaling library failed to load.');
+        return;
+      }
+
+      const peer = new Peer();
+      let remoteConnection = null;
+      let frameTimer = null;
+
+      peer.on('open', (id) => {
         const card = document.createElement('div');
         card.style.cssText = 'margin-top:14px;padding:10px;border:1px solid rgba(212,168,67,.48);background:rgba(10,15,13,.74);display:flex;align-items:center;gap:12px;text-align:left';
         const qr = document.createElement('img'); qr.width = 90; qr.height = 90; qr.alt = 'QR code for mobile remote';
-        qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(remoteUrl);
+        const remoteUrl = new URL('remote.html', window.location.href);
+        remoteUrl.searchParams.set('room', id);
+        qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(remoteUrl.href);
         const copy = document.createElement('div'); copy.innerHTML = '<b style="color:#e8be5a">MOBILE REMOTE</b><br><span style="font-size:12px">Scan to view the game screen and use touch controls from any device.</span>';
         card.append(qr, copy); title.append(card);
-        setInterval(() => { if (canvas.width && canvas.height) fetch(`/api/room/${id}/frame`, { method: 'POST', body: canvas.toDataURL('image/jpeg', .42) }).catch(() => {}); }, 350);
-        setInterval(async () => { try { const events = await (await fetch(`/api/room/${id}/input`)).json(); events.forEach((event) => { if (event.type === 'key') window.dispatchEvent(new KeyboardEvent(event.down ? 'keydown' : 'keyup', { code: event.key, bubbles: true })); else (event.down ? canvas : window).dispatchEvent(new MouseEvent(event.down ? 'mousedown' : 'mouseup', { button: event.button, bubbles: true })); }); } catch {} }, 70);
-      }).catch(() => {});
+      });
+
+      peer.on('connection', (connection) => {
+        if (remoteConnection && remoteConnection.open) {
+          connection.close();
+          return;
+        }
+        remoteConnection = connection;
+        connection.on('open', () => {
+          frameTimer = setInterval(() => {
+            if (canvas.width && canvas.height && connection.open) {
+              connection.send({ type: 'frame', data: canvas.toDataURL('image/jpeg', .42) });
+            }
+          }, 350);
+        });
+        connection.on('data', (event) => {
+          if (!event || typeof event !== 'object') return;
+          if (event.type === 'key') {
+            window.dispatchEvent(new KeyboardEvent(event.down ? 'keydown' : 'keyup', { code: event.key, bubbles: true }));
+          } else if (event.type === 'mouse') {
+            (event.down ? canvas : window).dispatchEvent(new MouseEvent(event.down ? 'mousedown' : 'mouseup', { button: event.button, bubbles: true }));
+          }
+        });
+        connection.on('close', () => {
+          clearInterval(frameTimer);
+          frameTimer = null;
+          remoteConnection = null;
+        });
+      });
+
+      peer.on('error', (error) => console.error('Mobile remote connection failed:', error));
     })();
   </script>
   <script>
